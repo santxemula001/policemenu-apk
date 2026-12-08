@@ -18,7 +18,6 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -28,14 +27,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class PoliceMenuService extends Service {
-
     private static final int PORT = 27015;
     private static final String HOST = "127.0.0.1";
 
     private WindowManager wm;
     private View root;
     private TextView status;
-    private LinearLayout container;
     private boolean menuAberto = false;
     private TextView botaoFlutuante;
     private WindowManager.LayoutParams lpBotao;
@@ -43,59 +40,83 @@ public class PoliceMenuService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
 
-    // Categorias do menu policial
+    // cmd com múltiplos passos: separados por "|"
     private static final String[][] MENU = {
         {"🚔 VIATURAS", null},
-        {"Viatura Sedã", "veh police"},
-        {"Viatura Buffalo", "veh police2"},
-        {"Viatura Interceptor", "veh police3"},
-        {"Viatura Não Marcada", "veh police4"},
-        {"Viatura Van", "veh policet"},
-        {"Moto Policial", "veh policeb"},
-        {"Sheriff Cruiser", "veh sheriff"},
-        {"Sheriff SUV", "veh sheriff2"},
+        {"Viatura Sedã",         "veh police"},
+        {"Viatura Buffalo",      "veh police2"},
+        {"Viatura Interceptor",  "veh police3"},
+        {"Viatura Não Marcada",  "veh police4"},
+        {"Viatura Van",          "veh policet"},
+        {"Moto Policial",        "veh policeb"},
+        {"Sheriff Cruiser",      "veh sheriff"},
+        {"Sheriff SUV",          "veh sheriff2"},
         {"Helicóptero Policial", "veh polmav"},
-        {"FIB Buffalo", "veh fbi"},
-        {"FIB SUV", "veh fbi2"},
+        {"FIB Buffalo",          "veh fbi"},
+        {"FIB SUV",              "veh fbi2"},
+        {"Barco Polícia",        "veh predator"},
+        {"Riot Van",             "veh riot"},
+
+        {"👮 SKIN POLICIAL", null},
+        {"Policial LSPD",        "skin s_m_y_cop_01|respawn"},
+        {"Policial LSPD 2",      "skin s_m_y_cop_02|respawn"},
+        {"Policial Highway",     "skin s_m_y_hwaycop_01|respawn"},
+        {"Sheriff",              "skin s_m_y_sheriff_01|respawn"},
+        {"FIB Agente",           "skin s_m_m_fiboffice_01|respawn"},
+        {"FIB Agente 2",         "skin s_m_m_fiboffice_02|respawn"},
+        {"SWAT",                 "skin s_m_y_swat_01|respawn"},
+        {"Armored SWAT",         "skin s_m_m_armoured_01|respawn"},
+        {"Policial Feminina",    "skin s_f_y_cop_01|respawn"},
+        {"Restaurar Michael",    "skin player_zero|respawn"},
+        {"Restaurar Franklin",   "skin player_one|respawn"},
+        {"Restaurar Trevor",     "skin player_two|respawn"},
+
+        {"🎙 REFORÇOS", null},
+        {"Spawnar Policial",     "spawnped s_m_y_cop_01"},
+        {"Spawnar Sheriff",      "spawnped s_m_y_sheriff_01"},
+        {"Spawnar SWAT",         "spawnped s_m_y_swat_01"},
+        {"Spawnar FIB",          "spawnped s_m_m_fiboffice_01"},
+        {"Spawnar Viatura",      "veh police"},
+        {"Spawnar Heli",         "veh polmav"},
 
         {"👮 JOGADOR", null},
-        {"Curar Jogador", "heal"},
-        {"Dar Armadura", "armour"},
-        {"God Mode ON", "invincible 0"},
-        {"God Mode OFF", "invincible 3"},
-        {"Nunca Procurado ON", "neverwanted 1"},
-        {"Nunca Procurado OFF", "neverwanted 0"},
-        {"Limpar Procurado", "wanted 0"},
+        {"Curar Jogador",        "heal"},
+        {"Dar Armadura",         "armour"},
+        {"God Mode ON",          "invincible 0"},
+        {"God Mode OFF",         "invincible 3"},
+        {"Nunca Procurado ON",   "neverwanted 1"},
+        {"Nunca Procurado OFF",  "neverwanted 0"},
+        {"Limpar Procurado",     "wanted 0"},
 
         {"⭐ NÍVEL PROCURADO", null},
-        {"Procurado 1 estrela", "wanted 1"},
-        {"Procurado 2 estrelas", "wanted 2"},
-        {"Procurado 3 estrelas", "wanted 3"},
-        {"Procurado 4 estrelas", "wanted 4"},
-        {"Procurado 5 estrelas", "wanted 5"},
+        {"1 Estrela",  "wanted 1"},
+        {"2 Estrelas", "wanted 2"},
+        {"3 Estrelas", "wanted 3"},
+        {"4 Estrelas", "wanted 4"},
+        {"5 Estrelas", "wanted 5"},
 
         {"🔫 ARMAS", null},
-        {"Armas Básicas", "giveweapons small"},
+        {"Armas Básicas",   "giveweapons small"},
         {"Armas Policiais", "giveweapons cop"},
-        {"Todas as Armas", "giveweapons all"},
+        {"Todas as Armas",  "giveweapons all"},
 
         {"🌤 CLIMA", null},
         {"Ensolarado", "weather sunny"},
-        {"Nublado", "weather overcast"},
-        {"Chuva", "weather thunder"},
-        {"Neve", "weather snow"},
-        {"Névoa", "weather smog"},
-        {"Limpo", "weather clearing"},
+        {"Nublado",    "weather overcast"},
+        {"Chuva",      "weather thunder"},
+        {"Neve",       "weather snow"},
+        {"Névoa",      "weather smog"},
+        {"Limpo",      "weather clearing"},
 
         {"📍 TELEPORTE", null},
-        {"Aeroporto", "tpalias airport"},
-        {"Pier", "tpalias pier"},
+        {"Aeroporto",      "tpalias airport"},
+        {"Pier",           "tpalias pier"},
         {"Monte Chilliad", "tpalias chilliad"},
-        {"Farol", "tpalias lighthouse"},
-        {"Torre", "tpalias tower"},
-        {"Ilha", "tpalias island"},
-        {"Cidade", "tpalias city"},
-        {"Garagem", "tpalias garage"},
+        {"Farol",          "tpalias lighthouse"},
+        {"Torre",          "tpalias tower"},
+        {"Ilha",           "tpalias island"},
+        {"Cidade",         "tpalias city"},
+        {"Garagem",        "tpalias garage"},
 
         {"💰 DINHEIRO", null},
         {"Dar Dinheiro", "money"},
@@ -120,14 +141,13 @@ public class PoliceMenuService extends Service {
             : new Notification.Builder(this);
         startForeground(201, builder
             .setContentTitle("Police Menu V")
-            .setContentText("Menu ativo — toque no botão flutuante")
+            .setContentText("Menu ativo")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build());
     }
 
     private void criarBotaoFlutuante() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-
         botaoFlutuante = new TextView(this);
         botaoFlutuante.setText("🚔");
         botaoFlutuante.setTextSize(28);
@@ -166,33 +186,25 @@ public class PoliceMenuService extends Service {
                     case MotionEvent.ACTION_UP:
                         int dx = Math.abs((int)e.getRawX() - lastX);
                         int dy = Math.abs((int)e.getRawY() - lastY);
-                        if (dx < 10 && dy < 10) {
-                            toggleMenu();
-                        }
+                        if (dx < 10 && dy < 10) toggleMenu();
                         return true;
                 }
                 return false;
             }
         });
-
         wm.addView(botaoFlutuante, lpBotao);
     }
 
     private void toggleMenu() {
-        if (menuAberto) {
-            fecharMenu();
-        } else {
-            abrirMenu();
-        }
+        if (menuAberto) fecharMenu(); else abrirMenu();
     }
 
     private void abrirMenu() {
         menuAberto = true;
-
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setBackgroundColor(Color.argb(230, 10, 10, 10));
-        raiz.setPadding(12, 12, 12, 12);
+        raiz.setBackgroundColor(Color.argb(235, 8, 8, 8));
+        raiz.setPadding(10, 10, 10, 10);
 
         // título
         TextView titulo = new TextView(this);
@@ -201,54 +213,49 @@ public class PoliceMenuService extends Service {
         titulo.setTextSize(15);
         titulo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         titulo.setGravity(android.view.Gravity.CENTER);
-        titulo.setPadding(0, 0, 0, 8);
+        titulo.setPadding(0, 0, 0, 4);
         raiz.addView(titulo);
 
         // status
         status = new TextView(this);
         status.setText("pronto");
-        status.setTextColor(Color.rgb(150, 150, 150));
+        status.setTextColor(Color.rgb(120, 200, 120));
         status.setTextSize(10);
         status.setGravity(android.view.Gravity.CENTER);
-        status.setPadding(0, 0, 0, 8);
+        status.setPadding(0, 0, 0, 6);
         raiz.addView(status);
 
         // scroll
         ScrollView scroll = new ScrollView(this);
-        container = new LinearLayout(this);
+        LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        // popula botões
         for (final String[] item : MENU) {
             if (item[1] == null) {
-                // cabeçalho de categoria
                 TextView cat = new TextView(this);
                 cat.setText(item[0]);
                 cat.setTextColor(Color.rgb(255, 180, 0));
-                cat.setTextSize(12);
+                cat.setTextSize(11);
                 cat.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                cat.setPadding(4, 12, 4, 4);
+                cat.setPadding(4, 10, 4, 3);
                 container.addView(cat);
             } else {
-                // botão de ação
                 final String cmd = item[1];
                 TextView btn = new TextView(this);
                 btn.setText("  " + item[0]);
                 btn.setTextColor(Color.WHITE);
                 btn.setTextSize(13);
                 btn.setPadding(8, 10, 8, 10);
-                btn.setBackgroundColor(Color.argb(80, 255, 255, 255));
-
+                btn.setBackgroundColor(Color.argb(70, 255, 255, 255));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
                 lp.setMargins(0, 2, 0, 2);
                 btn.setLayoutParams(lp);
-
                 btn.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        executarComando(cmd);
+                        executarComandos(cmd);
                     }
                 });
                 container.addView(btn);
@@ -269,62 +276,58 @@ public class PoliceMenuService extends Service {
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         lp.x = 60;
         lp.y = 80;
-
         root = raiz;
         wm.addView(root, lp);
     }
 
     private void fecharMenu() {
         menuAberto = false;
-        if (root != null) {
-            wm.removeView(root);
-            root = null;
-        }
+        if (root != null) { wm.removeView(root); root = null; }
     }
 
-    private void executarComando(final String cmd) {
-        setStatus("enviando: " + cmd);
+    // Suporta múltiplos comandos separados por "|"
+    private void executarComandos(final String cmds) {
+        final String[] lista = cmds.split("\\|");
+        setStatus("enviando...");
         pool.execute(new Runnable() {
             @Override
             public void run() {
-                try {
-                    Socket socket = new Socket();
-                    socket.connect(new InetSocketAddress(HOST, PORT), 600);
-                    socket.setSoTimeout(3000);
-                    OutputStream out = socket.getOutputStream();
-                    out.write((cmd + "\n").getBytes("UTF-8"));
-                    out.flush();
-                    String resp = new BufferedReader(
-                        new InputStreamReader(socket.getInputStream(), "UTF-8")).readLine();
-                    socket.close();
-                    final String resultado = resp != null ? resp : "sem resposta";
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            setStatus(resultado);
-                        }
-                    });
-                } catch (Exception e) {
-                    final String erro = "erro: " + e.getMessage();
-                    main.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            setStatus(erro);
-                        }
-                    });
+                String ultimoResp = "";
+                for (String cmd : lista) {
+                    ultimoResp = enviar(cmd.trim());
+                    if (ultimoResp.startsWith("err")) break;
+                    try { Thread.sleep(600); } catch (Exception ignored) {}
                 }
+                final String resp = ultimoResp;
+                main.post(new Runnable() {
+                    @Override public void run() { setStatus(resp); }
+                });
             }
         });
+    }
+
+    private String enviar(String cmd) {
+        try {
+            Socket socket = new Socket();
+            socket.connect(new InetSocketAddress(HOST, PORT), 600);
+            socket.setSoTimeout(3000);
+            OutputStream out = socket.getOutputStream();
+            out.write((cmd + "\n").getBytes("UTF-8"));
+            out.flush();
+            String resp = new BufferedReader(
+                new InputStreamReader(socket.getInputStream(), "UTF-8")).readLine();
+            socket.close();
+            return resp != null ? resp : "ok";
+        } catch (Exception e) {
+            return "erro: " + e.getMessage();
+        }
     }
 
     private void setStatus(String msg) {
         if (status != null) status.setText(msg);
     }
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override
     public void onDestroy() {
